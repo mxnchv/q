@@ -22,14 +22,35 @@
   "build": {
     "appId": "xyz.mxnchv.vacio",
     "productName": "Vacío",
-    "files": ["main.js", "preload.js", "midi-out.js", "window-options.js", "renderer/**", "package.json"],
+    "files": [
+      "main.js",
+      "preload.js",
+      "midi-out.js",
+      "window-options.js",
+      "renderer/**",
+      "package.json"
+    ],
     "mac": {
       "category": "public.app-category.music",
-      "identity": null,
+      "identity": "-",
       "target": [
-        { "target": "dmg", "arch": ["arm64"] },
-        { "target": "zip", "arch": ["arm64"] }
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "arm64"
+          ]
+        }
       ]
+    },
+    "npmRebuild": false,
+    "directories": {
+      "output": "dist"
     }
   }
 }

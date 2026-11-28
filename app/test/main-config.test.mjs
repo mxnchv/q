@@ -27,6 +27,7 @@ test('package: unsigned arm64 build, pinned versions', () => {
   assert.equal(pkg.dependencies['@julusian/midi'], '3.8.1');
   assert.equal(pkg.devDependencies.electron, '44.11.3');
   assert.equal(pkg.devDependencies['electron-builder'], '26.18.1');
-  assert.equal(pkg.build.mac.identity, null);
+  assert.equal(pkg.build.mac.identity, '-');          // ad-hoc signed: Apple Silicon won't run an unsigned arm64 app
+  assert.equal(pkg.build.npmRebuild, false);           // the MIDI addon is N-API: its prebuilt binary works in Electron
   assert.ok(pkg.build.mac.target.every(t => t.arch.includes('arm64')));
 });
