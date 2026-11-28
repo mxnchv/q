@@ -22,9 +22,10 @@ puerto **«Vacio»** (sin tilde: así lo muestra macOS sin estropearlo) (notas y
 
 ### Instalar (Mac con Apple Silicon: M1, M2, M3…)
 
-1. Descarga `Vacío-…-arm64.dmg` de la página *Releases* del repo y arrastra Vacío a Aplicaciones.
+1. Descarga `Vacio-…-arm64.dmg` de la página *Releases* del repo y arrastra **Vacio** a Aplicaciones
+   (sin tilde: con tilde, la app empaquetada no arrancaba).
 2. La primera vez macOS avisa de que no puede comprobar el desarrollador (la app no está firmada
-   con una cuenta de Apple). Clic derecho sobre Vacío → **Abrir** → Abrir. Si no aparece esa opción:
+   con una cuenta de Apple). Clic derecho sobre Vacio → **Abrir** → Abrir. Si no aparece esa opción:
    Configuración del Sistema → Privacidad y seguridad → **Abrir igualmente**.
 3. Al abrirla ya está volando y sonando. El botón **MIDI** (arriba a la derecha) abre el panel.
 
