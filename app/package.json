@@ -1,0 +1,35 @@
+{
+  "name": "vacio",
+  "productName": "Vacío",
+  "version": "0.1.0",
+  "description": "An endless drift through the dark that plays your DAW over MIDI.",
+  "author": "mxnchv",
+  "license": "UNLICENSED",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test \"test/*.test.mjs\"",
+    "dist": "electron-builder --mac dmg zip --arm64"
+  },
+  "dependencies": {
+    "@julusian/midi": "3.8.1"
+  },
+  "devDependencies": {
+    "electron": "44.11.3",
+    "electron-builder": "26.18.1"
+  },
+  "build": {
+    "appId": "xyz.mxnchv.vacio",
+    "productName": "Vacío",
+    "files": ["main.js", "preload.js", "midi-out.js", "window-options.js", "renderer/**", "package.json"],
+    "mac": {
+      "category": "public.app-category.music",
+      "identity": null,
+      "target": [
+        { "target": "dmg", "arch": ["arm64"] },
+        { "target": "zip", "arch": ["arm64"] }
+      ]
+    }
+  }
+}
