@@ -1,6 +1,6 @@
 # Vacío MIDI — diseño
 
-Fecha: 2026-11-28 · Estado: borrador para aprobar
+Fecha: 2026-11-28 · Estado: borrador para aprobar (rev. 2: app de Mac)
 
 ## Intención
 
@@ -18,22 +18,31 @@ usarla cualquiera con cualquier DAW o sinte que hable MIDI.
 
 ## Objetivos
 
-- Vacío, tal cual, con una **salida MIDI** a un puerto que elige el usuario.
+- Una **app de escritorio para macOS** (Apple Silicon, empezando por el M1 de mxnchv) con
+  Vacío dentro y una **salida MIDI**.
 - **Notas** desde los eventos del mundo y **CCs** desde los estados continuos (tabla abajo).
 - Un **panel de mapeo dentro de Vacío** que haga cómodo el MIDI en cualquier DAW:
   por señal, activar/desactivar, canal, número de CC o nota, rango, curva, invertir,
   suavizado y botón **«aprender»**.
-- Funciona como **página web** en Chrome/Edge de escritorio, sin instalar nada propio.
+- La app **crea su propio puerto MIDI virtual llamado «Vacío»**: en Ableton aparece como
+  cualquier otro dispositivo MIDI, sin configurar el bus IAC. Opcionalmente puede mandar
+  también a otro puerto que ya exista (un sinte de hardware, el IAC…).
+- **No se pausa**: el mundo sigue corriendo y mandando MIDI aunque la ventana esté detrás de
+  Ableton o minimizada.
 - El sonido interno de Vacío sigue ahí y se puede apagar sin afectar al MIDI.
-- Ajustes guardados en el navegador y **exportables/importables** como archivo (para compartir).
-- Una guía corta dentro de la página para conectar en Mac (bus IAC) y Windows (loopMIDI).
+- Ajustes guardados en la app y **exportables/importables** como archivo (para compartir).
+- Una guía corta dentro de la app para usarla con Ableton (y con cualquier DAW).
 
 ## No-objetivos (por ahora)
 
 - Sincronía de tempo: Ableton Link, reloj MIDI, cuantizar al compás.
-- Plugin VST/AU/CLAP, dispositivo Max for Live (fase 2), app de escritorio.
+- Plugin VST/AU/CLAP, dispositivo Max for Live (fase 2).
+- Versión de Windows y versión web (se pueden añadir luego con el mismo código).
+- Firmar y notarizar la app con Apple (hace falta la cuenta de Apple Developer); de momento
+  se abre la primera vez con clic derecho → Abrir.
+- Actualizaciones automáticas.
 - Entrada MIDI (controlar Vacío desde un controlador).
-- Safari (no tiene Web MIDI), móvil, MPE, CC de 14 bits, OSC.
+- Móvil, MPE, CC de 14 bits, OSC.
 - Cambiar la versión que hay en la web (vacio.js en mxnchv.xyz/lab) — esa sigue igual.
 
 ## Anti-objetivos (sería un fracaso aunque funcione)
@@ -42,24 +51,27 @@ usarla cualquiera con cualquier DAW o sinte que hable MIDI.
   recargar, cambiar de puerto, desactivar una señal o pulsar pánico.
 - **Inundar el DAW**: ráfagas de cientos de mensajes por segundo que lo vuelvan lento o
   conviertan la automatización en ruido.
-- **Que deje de sentirse como pasear**: el panel no tapa el mundo; al abrir la página se ve
+- **Que deje de sentirse como pasear**: el panel no tapa el mundo; al abrir la app se ve
   el mundo, y el panel se abre cuando se quiere.
 - Romper o ensuciar la versión de la web.
 
 ## Restricciones
 
-- **Web MIDI** (`navigator.requestMIDIAccess`, sin sysex): solo en contexto seguro (https o
-  localhost) y fuera de iframes con sandbox. Por eso **no puede vivir como artifact de
-  claude.ai**; tiene que servirse desde una URL propia.
-- Navegadores: Chrome y Edge de escritorio (objetivo). Firefox lo soporta con un permiso
-  extra; si funciona, bien, pero no es objetivo. Safari no.
-- Windows no trae puerto MIDI virtual: el usuario instala loopMIDI (gratis). En Mac se activa
-  el bus IAC en «Configuración de Audio MIDI».
-- **Los navegadores pausan el dibujado** de las ventanas ocultas o completamente tapadas
-  (requestAnimationFrame). Si Vacío se minimiza o queda detrás de Ableton a pantalla completa,
-  el mundo se para y deja de mandar MIDI. Se resuelve en uso: Vacío visible (otra pantalla o
-  ventanas lado a lado). La página lo avisa en la guía y muestra un aviso cuando detecta que
-  estuvo oculta. Arreglarlo de verdad (app de escritorio) queda fuera.
+- **Electron** (Chromium + Node) para empaquetar el motor web que ya existe como app de
+  escritorio. Pesa ~100–150 MB; se acepta.
+- **Puerto virtual**: Web MIDI no puede crear puertos, así que el MIDI sale por el proceso
+  principal de la app con una librería nativa de MIDI (CoreMIDI en Mac) que sí crea un puerto
+  virtual. El mundo (en la ventana) manda los eventos al proceso principal, que los escribe
+  en el puerto. Los módulos nativos tienen que compilarse para arm64.
+- **Que no se pause**: la ventana se crea sin la reducción de ritmo de fondo de Chromium
+  (`backgroundThrottling: false`). Hay que comprobar que de verdad sigue con la ventana
+  minimizada y tapada; si al minimizar no hay manera, se dice en la guía y basta con que
+  esté tapada.
+- **Compilación**: la app de Mac se compila en GitHub Actions (máquinas macOS) y se descarga
+  como `.dmg`/`.zip` desde la página de *Releases* del repo. mxnchv no necesita instalar
+  herramientas de desarrollo.
+- **Sin firmar**: macOS avisa la primera vez; se abre con clic derecho → Abrir. Para
+  repartirla a más gente habrá que firmarla (no-objetivo ahora).
 - El motor es el del editor actual (`vacio-editor.html` en este repo). La lógica del mundo y
   del sonido no se reescribe; se le añade la capa MIDI.
 
@@ -71,6 +83,17 @@ usarla cualquiera con cualquier DAW o sinte que hable MIDI.
    Muy cómodo, pero solo para quien tiene Live Suite, y es más trabajo.
 3. **Núcleo MIDI universal con el mapeo cómodo dentro de Vacío** (aprender, rango, curva…),
    y el Max for Live como extra después.
+
+Y para dónde corre:
+
+- **Página web** (Web MIDI en Chrome): cero instalación, pero se pausa cuando la tapa otra
+  ventana y no puede crear su propio puerto (en Mac hay que activar el IAC).
+- **App de escritorio con Electron**: reutiliza todo el motor, no se pausa, crea su propio
+  puerto «Vacío», y deja abierta la puerta a Ableton Link. Pesa más y hay que instalarla.
+- **App nativa** (Swift/C++): ligera, pero habría que reescribir el motor entero.
+
+**Elegido: Electron.** mxnchv la quiere como app en su ordenador, y es la única opción que
+quita las dos limitaciones de la web sin tirar el trabajo hecho.
 
 **Elegido: 3.** El usuario quiere que lo use más gente, aunque empiece siendo para él. La
 traducción del mundo a señales y su mapeo hacen falta en cualquier caso; si se hacen en
@@ -132,9 +155,10 @@ entero cambia y, como mucho, 50 veces por segundo por CC.
 
 Se abre y cierra con un botón discreto; empieza cerrado. Contiene:
 
-1. **Puerto de salida**: lista de salidas MIDI disponibles (se actualiza si se conecta o
-   desconecta algo) y un indicador de actividad. Si el navegador no tiene Web MIDI o se
-   deniega el permiso, lo dice claro y el resto de Vacío sigue funcionando.
+1. **Salida**: el puerto propio «Vacío» (activo por defecto) y, opcionalmente, otra salida de
+   la lista de dispositivos MIDI del Mac (se actualiza si se conecta o desconecta algo).
+   Indicador de actividad. Si el puerto no se puede crear, lo dice claro y el resto de Vacío
+   sigue funcionando.
 2. **Sonido interno**: sí/no (independiente del MIDI).
 3. **Escala y octava** para las notas.
 4. **Lista de señales** (notas y CCs), cada una con sus ajustes y su botón **«aprender»**:
@@ -143,38 +167,29 @@ Se abre y cierra con un botón discreto; empieza cerrado. Contiene:
    capture sin confundirse. Funciona aunque no estés volando cerca de nada.
 5. **Pánico**: all-notes-off y apaga lo que haya sonando en los 16 canales.
 6. **Ajustes**: exportar/importar un archivo `.json`; restablecer.
-7. **Cómo conectar** (desplegable): Mac (activar IAC), Windows (instalar loopMIDI),
-   Ableton (entrada MIDI de la pista, MIDI Map con Cmd/Ctrl+M, grabar automatización),
-   y el aviso de mantener la ventana visible.
+7. **Cómo usarlo con Ableton** (desplegable): activar «Vacío» como entrada en
+   Preferencias → Link/Tempo/MIDI (Track y Remote), entrada MIDI de la pista para grabar notas,
+   MIDI Map con Cmd+M para los CCs, grabar automatización, resamplear.
 
 El panel y la mesa de sonido del editor pueden convivir; la mesa de sonido no es parte de
 esta versión pública si estorba (decisión del constructor).
 
 ## Dónde vive
 
-Decisión del diseño (corregible): una página propia en el repo de la web
-(`mxnchv/mxnchv.xyz`), **sin enlazar** desde el menú al principio (solo la usa mxnchv).
-Cuando se quiera abrir a más gente, se enlaza desde el Lab. Se sirve por https (GitHub Pages),
-que es lo que Web MIDI necesita.
-
-- Es un **archivo HTML independiente en la raíz**, `vacio-midi.html` (GitHub Pages lo sirve en
-  `mxnchv.xyz/vacio-midi`, igual que `lab.html` en `/lab`). No usa la plantilla de la web:
-  `tools/build_pages.py` solo copia `index.html` en las páginas de sección y en `404.html`,
-  no toca otros archivos, no hay sitemap ni menú generado. Así la versión del Lab
-  (`index.html` + `vacio.js`) queda intacta por construcción.
-- La página es de pantalla completa: el mundo ocupa la ventana y el panel MIDI flota encima.
-  No necesita la lógica de la web de «solo funciona mientras se ve» (fade al hacer scroll,
-  `lab:reset`); aquí el mundo corre mientras la pestaña esté visible.
-- El código fuente vive en este repo (`mxnchv/q`) junto al editor y un generador nuevo
-  (al estilo de `tools/make_site_js.py`) produce `vacio-midi.html` para el repo de la web.
+- Es una **app de Mac** («Vacío»). El código vive en este repo (`mxnchv/q`), junto al editor.
+  La web (`mxnchv/mxnchv.xyz`) no se toca.
+- El motor se comparte con el editor y con la versión del Lab, al estilo de
+  `tools/make_site_js.py`: misma lógica, distinta envoltura.
+- Ventana normal de Mac, redimensionable, con pantalla completa; el mundo ocupa toda la
+  ventana y el panel MIDI flota encima.
 
 ## Qué versión de Vacío es
 
 - **Mundo**: el del editor, con las casillas de formas (qué formas aparecen = qué señales
-  hay) y el control de feedback. Sin nombres de formas en pantalla ni botón de entrada:
-  el primer clic en la página activa el sonido y pide el permiso de MIDI.
+  hay) y el control de feedback, dentro del panel. Sin nombres de formas en pantalla ni
+  pantalla de entrada: al abrir la app ya está volando y sonando.
 - **Sonido interno**: el mismo que la web (los ajustes de `TUNED` del `vacio.js` publicado);
-  se puede apagar. **La mesa de sonido no está en esta página** (sigue en el editor).
+  se puede apagar. **La mesa de sonido no está en la app** (sigue en el editor).
 - **Los eventos no dependen del sonido**: hoy, en el motor, la deriva de la nota del fondo,
   los chirridos de las bandadas, el latido de los orígenes y las notas de corales, gotas y
   rayos solo ocurren si el sonido interno está encendido (y algunos se recortan por el límite
@@ -184,7 +199,7 @@ que es lo que Web MIDI necesita.
 - **Ritmos de los eventos como ajustes MIDI**: lo que en el editor está en la mesa y decide
   cuántos eventos hay (pasadas por coral para cambiar la nota del fondo, salto y rango de esa
   deriva; chirridos por segundo de las bandadas, normal y cuando te siguen; velocidad del
-  latido del origen; alcance de cada señal) pasa a ser parte de los ajustes de la página MIDI,
+  latido del origen; alcance de cada señal) pasa a ser parte de los ajustes MIDI de la app,
   con los mismos valores por defecto que la web, y viaja en el archivo exportado. Así un
   archivo compartido reproduce el mismo MIDI.
 
@@ -192,8 +207,10 @@ que es lo que Web MIDI necesita.
 
 - Pruebas automáticas de la capa MIDI con una salida simulada: bytes de note-on/off y CC
   correctos, rangos y curvas, límites de densidad, «aprender», pánico, y que no queden notas
-  colgadas al desactivar señales, cambiar de puerto o descargar la página.
-- Prueba manual de mxnchv en Ableton (Mac o Windows): grabar notas a clips y CCs a
+  colgadas al desactivar señales, cambiar de puerto o cerrar la app.
+- Prueba en una máquina macOS de GitHub Actions: la app arranca, crea el puerto «Vacío» y
+  un programa de prueba recibe por él notas y CCs.
+- Prueba manual de mxnchv en Ableton en su Mac M1: grabar notas a clips y CCs a
   automatización durante unos minutos de paseo, y resamplear.
 
 ## Lo que queda en manos del constructor
