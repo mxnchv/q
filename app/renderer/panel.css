@@ -1,0 +1,47 @@
+/* the MIDI panel: black, monospace, minimal — the site's look */
+#midi-open, #midi-panel { font-family: 'Space Mono', 'Courier New', monospace; color: #fff; }
+#midi-open {
+  position: fixed; top: 14px; right: 14px; z-index: 10;
+  font: inherit; font-size: 11px; letter-spacing: 0.14em; color: rgba(255,255,255,0.55);
+  background: none; border: 1px solid rgba(255,255,255,0.2); padding: 4px 10px; cursor: pointer;
+}
+#midi-open:hover { color: #fff; border-color: rgba(255,255,255,0.5); }
+#midi-panel {
+  position: fixed; top: 0; right: 0; bottom: 0; z-index: 20; width: min(560px, 100vw);
+  overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; padding: 16px 18px 28px;
+  background: rgba(0,0,0,0.94); border-left: 1px solid #262626;
+  font-size: 11px; letter-spacing: 0.03em; color: rgba(255,255,255,0.7);
+  display: flex; flex-direction: column; gap: 14px;
+}
+#midi-panel[hidden] { display: none; }
+#midi-panel .head { display: flex; align-items: center; gap: 10px; color: #fff; font-size: 13px; }
+#midi-panel .head b { font-weight: 400; letter-spacing: 0.2em; }
+#midi-panel .head button { margin-left: auto; }
+#midi-panel h3 { margin: 0 0 6px; font-weight: 400; font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase; color: rgba(255,255,255,0.45); }
+#midi-panel section, #midi-panel details { border-top: 1px solid #1d1d1d; padding-top: 10px; }
+#midi-panel summary { cursor: pointer; color: #fff; }
+#midi-panel p { margin: 0 0 6px; }
+#midi-panel b { color: #fff; font-weight: 400; }
+#midi-panel .row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 4px 0; }
+#midi-panel .row .name { flex: 1 1 100%; color: #fff; }
+#midi-panel label.row .name { flex: 1 1 auto; }
+#midi-panel .held { color: rgba(255,255,255,0.4); }
+#midi-panel .chips { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+#midi-panel .msg { color: #fff; min-height: 1em; }
+#midi-panel input[type=number] { width: 52px; }
+#midi-panel input[type=number], #midi-panel select {
+  font: inherit; color: #fff; background: #0b0b0b; border: 1px solid #333; padding: 2px 4px;
+}
+#midi-panel input[type=checkbox] { accent-color: #fff; margin: 0; }
+#midi-panel input[type=range] { accent-color: #fff; width: 140px; }
+#midi-panel button {
+  font: inherit; color: #fff; background: none; border: 1px solid rgba(255,255,255,0.3); padding: 3px 9px; cursor: pointer;
+}
+#midi-panel button:hover { background: rgba(255,255,255,0.1); }
+#midi-panel button.on { background: #fff; color: #000; }
+#midi-panel button.panic { border-color: rgba(255,255,255,0.7); }
+#midi-panel .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+#midi-panel .guide ol { margin: 8px 0 0; padding-left: 18px; line-height: 1.6; }
+#midi-panel .dot { width: 7px; height: 7px; border-radius: 50%; background: #333; transition: background 0.1s; }
+#midi-panel .dot.on { background: #fff; }
+#midi-panel :focus-visible, #midi-open:focus-visible { outline: 1px dashed #fff; outline-offset: 2px; }
