@@ -108,8 +108,9 @@
         portSel.replaceChildren(h('option', { value: '' }, 'ninguna'), ...ports.map(p => h('option', { value: p }, p)));
         portSel.value = want.includes(cur) ? cur : '';
       }
+      // show the output the app is really using (after a reload, or when one is unplugged)
       const st = await out.status();
-      if (st && st.error) { portErr.textContent = st.error; if (!st.extra) portSel.value = ''; }
+      if (st) { portSel.value = st.extra && want.includes(st.extra) ? st.extra : ''; portErr.textContent = st.error || ''; }
     } catch (e) { portErr.textContent = 'no se pudo leer la lista de salidas'; }
   }
   setInterval(refreshPorts, 2000); refreshPorts();
@@ -146,9 +147,10 @@
   importInput.addEventListener('change', async () => {
     const f = importInput.files[0]; if (!f) return;
     const r = M.importSettings(await f.text());
+    importInput.value = '';
+    if (!r.ok) { say('no se cargó nada: ' + r.warnings[0]); return; }      // a wrong file changes nothing
     settings = r.settings; commit(); refreshers.forEach(fn => fn());
     say(r.warnings.length ? `ajustes cargados (${r.warnings.length} avisos: ${r.warnings.slice(0, 3).join('; ')})` : 'ajustes cargados');
-    importInput.value = '';
   });
   function exportSettings() {
     const a = h('a', { href: URL.createObjectURL(new Blob([JSON.stringify(settings, null, 1)], { type: 'application/json' })), download: 'vacio-midi.json' });

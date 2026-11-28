@@ -34,3 +34,8 @@ test('package: unsigned arm64 build, pinned versions', () => {
   assert.match(pkg.scripts.dist, /--publish never/);      // releases are made by the workflow, not by electron-builder           // the MIDI addon is N-API: its prebuilt binary works in Electron
   assert.ok(pkg.build.mac.target.every(t => t.arch.includes('arm64')));
 });
+
+test('smoke mode minimises the window, so CI checks MIDI keeps flowing while minimised', () => {
+  const main = readFileSync(new URL('../main.js', import.meta.url), 'utf8');
+  assert.match(main, /VACIO_SMOKE[\s\S]*minimize\(\)/);
+});

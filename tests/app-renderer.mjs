@@ -75,6 +75,28 @@ try {
   const turning = await sent();
   assert.ok(turning.some(m => isCC(m, 40)) && !turning.some(m => isCC(m, 30)), 'after import, spin uses CC 40');
 
+  // a file that isn't a settings file changes nothing
+  await p.click('#midi-open');
+  await p.setInputFiles('#midi-import', { name: 'b.txt', mimeType: 'text/plain', buffer: Buffer.from('not json') });
+  await p.waitForTimeout(300);
+  assert.match(await p.textContent('#midi-panel .actions .msg'), /no se carg/, 'says nothing was loaded');
+  await p.click('#midi-close');
+  await sent(); await p.mouse.move(20, 380); await p.waitForTimeout(1500);
+  assert.ok((await sent()).some(m => isCC(m, 40)), 'after a bad import, spin still uses CC 40');
+
+  // the panel shows the second output the app is really using (e.g. after a reload)
+  const p3 = await b.newPage({ viewport: { width: 900, height: 600 } });
+  p3.on('pageerror', e => errors.push(e.stack || e.message));
+  await p3.addInitScript(bridge);
+  await p3.addInitScript(() => { window.vacioMidi.status = async () => ({ port: 'Vacio', extra: 'IAC Driver Bus 1', error: null }); });
+  await p3.goto(page); await p3.waitForTimeout(2500);
+  assert.equal(await p3.$eval('#midi-port', el => el.value), 'IAC Driver Bus 1', 'selector follows the output in use');
+  await p3.addInitScript(() => {});
+  await p3.evaluate(() => { window.vacioMidi.status = async () => ({ port: 'Vacio', extra: null, error: '«IAC Driver Bus 1» se ha desconectado' }); });
+  await p3.waitForTimeout(2500);
+  assert.equal(await p3.$eval('#midi-port', el => el.value), '', 'selector goes back to «ninguna» when it is unplugged');
+  assert.match(await p3.textContent('#midi-panel'), /se ha desconectado/, 'and says so');
+
   // the loop keeps going without animation frames (window behind or minimised)
   const p2 = await b.newPage({ viewport: { width: 900, height: 600 } });
   p2.on('pageerror', e => errors.push(e.stack || e.message));

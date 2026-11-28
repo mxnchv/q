@@ -135,3 +135,17 @@ test('importMergesAndValidates', () => {
   const c = importSettings('{"scale":{"root":"Do","type":"dorica","octave":4},"events":{"flock":{"rate":3}}}');
   assert.equal(c.settings.scale.root, 'Do'); assert.equal(c.settings.events.flock.rate, 3); assert.equal(c.settings.events.flock.range, 70);
 });
+
+test('import cannot touch prototypes', () => {
+  const before = Object.prototype.toString;
+  const a = importSettings('{"__proto__":{"toString":"x"},"constructor":"z"}');
+  assert.equal(Object.prototype.toString, before);
+  assert.equal(Object.prototype.hasOwnProperty.call(a.settings, 'constructor'), false);
+  assert.ok(a.warnings.length >= 2);
+});
+
+test('a file that is not a settings file changes nothing (ok: false)', () => {
+  assert.equal(importSettings('not json').ok, false);
+  assert.equal(importSettings('[1,2]').ok, false);
+  assert.equal(importSettings('{"ccs":{"spin":{"cc":40}}}').ok, true);
+});

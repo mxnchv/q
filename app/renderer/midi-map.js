@@ -56,12 +56,12 @@
   function importSettings(text) {
     const out = clone(DEFAULTS), warnings = [];
     let data;
-    try { data = JSON.parse(text); } catch (e) { return { settings: out, warnings: ['el archivo no es un JSON válido'] }; }
-    if (!data || typeof data !== 'object') return { settings: out, warnings: ['el archivo no tiene ajustes'] };
+    try { data = JSON.parse(text); } catch (e) { return { ok: false, settings: out, warnings: ['el archivo no es un JSON válido'] }; }
+    if (!data || typeof data !== 'object' || Array.isArray(data)) return { ok: false, settings: out, warnings: ['el archivo no tiene ajustes'] };
     const merge = (dst, src, where) => {
       for (const k of Object.keys(src)) {
         const here = where ? where + '.' + k : k, v = src[k];
-        if (!(k in dst)) { warnings.push('se ignora ' + here); continue; }
+        if (!Object.prototype.hasOwnProperty.call(dst, k)) { warnings.push('se ignora ' + here); continue; }   // own keys only: never __proto__
         if (dst[k] && typeof dst[k] === 'object') { if (v && typeof v === 'object') merge(dst[k], v, here); else warnings.push('se ignora ' + here); continue; }
         if (typeof dst[k] === 'number') {
           if (typeof v !== 'number' || !isFinite(v)) { warnings.push('se ignora ' + here); continue; }
@@ -77,7 +77,7 @@
       }
     };
     merge(out, data, '');
-    return { settings: out, warnings };
+    return { ok: true, settings: out, warnings };
   }
 
   function createMapper({ send, now, settings, random = Math.random }) {

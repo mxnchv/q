@@ -74,3 +74,13 @@ test('quitSendsPanic: panic releases held notes and silences 16 channels on ever
     }
   }
 });
+
+test('an unplugged second output is noticed: status drops it and says so, sends stop going there', () => {
+  const f = fakeBackend(['IAC Driver Bus 1', 'Synth']), m = createMidiOut({ backend: f.backend });
+  m.select('Synth'); const synth = extraOf(f.outputs, 'Synth');
+  f.ports.splice(f.ports.indexOf('Synth'), 1);           // unplugged (CoreMIDI doesn't throw on send)
+  const st = m.status();
+  assert.equal(st.extra, null); assert.match(st.error, /desconectado/);
+  m.send([0x90, 60, 100]);
+  assert.equal(synth.msgs.length, 0);
+});

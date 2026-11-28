@@ -32,6 +32,8 @@ app.whenReady().then(() => {
   win.webContents.on('did-start-loading', () => { if (midiOut) midiOut.panic(); });
   win.webContents.on('render-process-gone', () => { if (midiOut) midiOut.panic(); });
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
+  // smoke test (CI): minimise after a few seconds, to prove MIDI keeps flowing while minimised
+  if (process.env.VACIO_SMOKE === '1') setTimeout(() => win.minimize(), 6000);
 });
 
 app.on('before-quit', shutdown);

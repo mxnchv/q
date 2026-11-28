@@ -56,7 +56,11 @@ function createMidiOut({ backend = require('@julusian/midi'), name = PORT_NAME }
         } catch (e) { if (o === extra) dropExtra('se ha desconectado'); }
       }
     },
-    status: () => ({ port: name, extra: extra ? extra.name : null, error }),
+    // CoreMIDI doesn't throw when a device is unplugged: notice it here (the panel asks every 2 s)
+    status() {
+      if (extra && !otherPorts().includes(extra.name)) dropExtra('se ha desconectado');
+      return { port: name, extra: extra ? extra.name : null, error };
+    },
     close() { dropExtra(); try { virt.out.closePort(); } catch (e) { /* closed */ } },
   };
 }

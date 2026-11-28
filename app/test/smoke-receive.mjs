@@ -4,7 +4,7 @@
 import { createRequire } from 'node:module';
 const midi = createRequire(import.meta.url)('@julusian/midi');
 
-const deadline = Date.now() + 60000;
+const deadline = Date.now() + 90000;
 const input = new midi.Input();
 let port = -1;
 while (port < 0 && Date.now() < deadline) {
@@ -19,7 +19,13 @@ input.on('message', (_dt, m) => {
   if ((m[0] & 0xf0) === 0xb0) ccs++;
 });
 input.openPort(port);
-while (Date.now() < deadline && !(notes >= 1 && ccs >= 10)) await new Promise(r => setTimeout(r, 250));
+// the app minimises itself 6 s after opening: CCs must keep coming afterwards
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+await sleep(12000);
+const before = ccs;
+await sleep(5000);
+const minimised = ccs - before;
+while (Date.now() < deadline && notes < 1) await sleep(250);
 input.closePort();
-console.log(`received from «Vacio»: ${notes} note-ons, ${ccs} CCs`);
-process.exit(notes >= 1 && ccs >= 10 ? 0 : 1);
+console.log(`received from «Vacio»: ${notes} note-ons, ${ccs} CCs (${minimised} in 5 s while minimised)`);
+process.exit(notes >= 1 && ccs >= 10 && minimised >= 10 ? 0 : 1);
