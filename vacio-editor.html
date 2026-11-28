@@ -173,6 +173,12 @@
   const cv = stage.querySelector('canvas'), g = cv.getContext('2d');
   const fb = document.createElement('canvas'), fg = fb.getContext('2d');   // last frame, for the feedback
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // what happens as you fly goes on a bus: the sound engine listens, and so can anything else
+  // (the MIDI app). Events: coral, coralPass, drop, bolt, chirp, beat, fondo.
+  const bus = (() => {
+    const ls = {};
+    return { on(t, fn) { (ls[t] = ls[t] || []).push(fn); }, emit(t, d) { (ls[t] || []).forEach(fn => fn(d)); } };
+  })();
 
   // ── tiny math
   const norm = v => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
@@ -371,7 +377,7 @@
     fm.lastS = fm.lastS || [0, 0, 0];
     for (let k = 0; k < 3; k++) {
       const s = (t * fm.flow + k / 3) % 1; point(rootPt(fm, s, t), 0.9, 1.4 * Math.sin(Math.PI * s));
-      if (s < fm.lastS[k] && dist(fm.at, cam.p) < 45) sound.drop(fm.at);     // a drop of sap arrives
+      if (s < fm.lastS[k] && dist(fm.at, cam.p) < 45) bus.emit('drop', { pos: fm.at });     // a drop of sap arrives
       fm.lastS[k] = s;
     }
   }
@@ -415,7 +421,7 @@
         if (tip) {
           const fl = clamp01(1 - dist(q, cam.p) / 16); point(q, 1.3 + fl * 2.5, 1 + fl * 2);
           fm.lit = fm.lit || new Set();                                     // brushing a tip plays it (once per pass)
-          if (fl > 0.3 && !fm.lit.has(i)) { if (!fm.lit.size) sound.coralPass(); fm.lit.add(i); sound.pluck(q, i + idxSeed(fm)); } else if (fl < 0.05) fm.lit.delete(i);
+          if (fl > 0.3 && !fm.lit.has(i)) { if (!fm.lit.size) bus.emit('coralPass', {}); fm.lit.add(i); bus.emit('coral', { pos: q, index: i + idxSeed(fm) }); } else if (fl < 0.05) fm.lit.delete(i);
         }
       });
     },
@@ -446,7 +452,7 @@
         };
         strike(fm.at0, fm.dir.slice(), 22 + (Math.random() * 14 | 0), 0, 0);
         fm.segs = segs; fm.maxOrder = Math.max(...segs.map(s => s[2])) + 1;
-        sound.bolt(fm.c);
+        bus.emit('bolt', { pos: fm.c, dist: dist(fm.c, cam.p) });
         fm.cyc = 0; fm.end = 5.6 + 1 + Math.random() * 2;
       }
       const c = fm.cyc, grow = clamp01(c / 2.4), fade = c < 3.6 ? 1 : clamp01(1 - (c - 3.6) / 2);
@@ -803,27 +809,85 @@
   try { const saved = JSON.parse(localStorage.getItem('vacio-sound') || 'null'); if (saved) for (const v in S) Object.assign(S[v], saved[v] || {}); } catch (e) {}
   const save = () => { try { localStorage.setItem('vacio-sound', JSON.stringify(S)); } catch (e) {} };
 
+  // ── world events that don't come from drawing
+  // the settings that decide how many events happen (they also live in S, for the editor's mixer)
+  const EVENT_KEYS = { flock: ['rate', 'rateFollow', 'range'], origin: ['rate', 'range'], drone: ['drift', 'passMin', 'passMax', 'step', 'span', 'glide'], coral: ['range'], drop: ['range'], bolt: ['range'] };
+  // the drone's note wanders through the A minor pentatonic: every few coral passes it steps,
+  // slowly, to a nearby note (never leaving the scale)
+  const PENTA_STEPS = [0, 3, 5, 7, 10];
+  const drift = { deg: 0, passes: 0, need: 2, midi: () => S.drone.root + 12 * Math.floor(drift.deg / 5) + PENTA_STEPS[drift.deg % 5] };
+  bus.on('coralPass', () => {
+    const D = S.drone; if (D.drift !== 'on') return;
+    if (++drift.passes < drift.need) return;
+    drift.passes = 0; drift.need = Math.round(Math.min(D.passMin, D.passMax) + Math.random() * Math.abs(D.passMax - D.passMin));
+    let next = drift.deg;
+    for (let tries = 0; next === drift.deg && tries < 20; tries++) next = Math.max(0, Math.min(D.span - 1, drift.deg + Math.round((Math.random() * 2 - 1) * D.step)));
+    if (next === drift.deg) return;
+    drift.deg = next; bus.emit('fondo', { midi: drift.midi() });
+  });
+  // the cells around you, any direction
+  function around(fn) {
+    const ci = Math.floor(cam.p[0] / G), cj = Math.floor(cam.p[1] / G), ck = Math.floor(cam.p[2] / G);
+    for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) for (let k = ck - 1; k <= ck + 1; k++) fn(getCell(i, j, k));
+  }
+  // flock chirps and origin heartbeats, timed in the world (not in the sound engine)
+  function tickEvents(t, dt) {
+    around(cell => {
+      const o = cell.origin, d0 = dist(o.c, cam.p), a = (t * S.origin.rate + o.ph) % 6.2832;
+      if (d0 < S.origin.range && o._beatA != null && o._beatA < 1.5708 && a >= 1.5708) bus.emit('beat', { pos: o.c, near: clamp01(1 - d0 / S.origin.range) });
+      o._beatA = a;
+      for (const fm of cell.forms) {
+        if (fm.type !== 'flock' || !on.flock) continue;
+        const d = dist(fm.c, cam.p); if (d >= S.flock.range) { fm._chirp = 0; continue; }
+        fm._chirp = Math.min(2, (fm._chirp || 0) + dt * (S.flock.rate + (fm.follow > 0 ? S.flock.rateFollow - S.flock.rate : 0) + fm.near * 4));
+        while (fm._chirp >= 1) { fm._chirp -= 1; bus.emit('chirp', { pos: fm.c.slice(), near: clamp01(1 - d / S.flock.range), following: fm.follow > 0 }); }
+      }
+    });
+  }
+  // continuous signals: how close the nearest form of each kind is (0 far … 1 on it), the turn, the zone
+  const SIGNAL_TYPES = ['coral', 'thread', 'cloud', 'knot', 'urchin', 'flock', 'myc'];
+  function signals() {
+    const out = { coral: 0, thread: 0, cloud: 0, knot: 0, urchin: 0, flock: 0, myc: 0, origin: 0 };
+    around(cell => {
+      out.origin = Math.max(out.origin, clamp01(1 - dist(cell.origin.c, cam.p) / S.origin.range));
+      for (const fm of cell.forms) {
+        if (!(fm.type in out) || !on[fm.type]) continue;
+        if (fm.type === 'myc' && !fm.growing) continue;
+        const near = fm.type === 'flock' && fm.follow > 0 ? 1 : clamp01(1 - dist(fm.c, cam.p) / S[fm.type].range);
+        out[fm.type] = Math.max(out[fm.type], near);
+      }
+    });
+    const clamp1 = v => Math.max(-1, Math.min(1, v));
+    out.yaw = clamp1(cam.wy / 0.85); out.pitch = clamp1(-cam.wp / 0.85); out.spin = clamp01(env);
+    out.density = density(cam.p);
+    return out;
+  }
+  // test hook: put the camera just before the k-th nearest form of a kind, facing it
+  function flyTo(type, k = 0) {
+    const found = [];
+    around(cell => {
+      if (type === 'origin') found.push(cell.origin.c);
+      else for (const fm of cell.forms) if (fm.type === type) found.push(fm.c);
+    });
+    if (!found.length) return false;
+    found.sort((a, b) => dist(a, cam.p) - dist(b, cam.p));
+    const c = found[k % found.length], f = norm([c[0] - cam.p[0], c[1] - cam.p[1], c[2] - cam.p[2]]);
+    cam.p = madd(c, f, -12); cam.f = f; cam.r = norm(cross(UP, f)); cam.u = norm(cross(f, cam.r)); cam.wy = cam.wp = 0;
+    return true;
+  }
+
   const sound = (() => {
     const hz = m => 440 * Math.pow(2, (m - 69) / 12);
     const PENTA = [0, 3, 5, 7, 10], AMIN = [0, 2, 3, 5, 7, 8, 10];
     const note = (sc, base, i) => { i = Math.abs(i | 0); return base + 12 * Math.floor(i / sc.length) + sc[i % sc.length]; };
     const pick = (sc, base, spread, i) => note(sc, base, (i == null ? Math.random() * spread : i) % Math.max(1, spread));
-    // the drone's note wanders through the A minor pentatonic: every few coral passes it steps,
-    // slowly, to a nearby note (never leaving the scale)
-    let droneDeg = 0, passes = 0, passNeed = 2, onDroneNote = () => {};
+    // the drone follows the world's drifting note (see drift above)
+    let onDroneNote = () => {};
     function retune() {
+      onDroneNote(noteName(drift.midi()));
       if (!drone) return;
-      const f = hz(note(PENTA, S.drone.root, droneDeg));
+      const f = hz(drift.midi());
       drone.tune.forEach(([o, k]) => o.frequency.setTargetAtTime(f * k, ac.currentTime, S.drone.glide / 3));
-      onDroneNote(noteName(note(PENTA, S.drone.root, droneDeg)));
-    }
-    function coralPass() {
-      const D = S.drone; if (D.drift !== 'on' || !enabled || !drone) return;
-      if (++passes < passNeed) return;
-      passes = 0; passNeed = Math.round(Math.min(D.passMin, D.passMax) + Math.random() * Math.abs(D.passMax - D.passMin));
-      let next = droneDeg;
-      for (let tries = 0; next === droneDeg && tries < 20; tries++) next = Math.max(0, Math.min(D.span - 1, droneDeg + Math.round((Math.random() * 2 - 1) * D.step)));
-      droneDeg = next; retune();
     }
     let nowT = 0, ac = null, enabled = false, master, pre, revBus, rev, revOut, smearIn, smearDl, smearLp, smearFb, noise, drone = null, events = 0;
     const voices = new Map(), demos = [];
@@ -877,7 +941,7 @@
     function buildDrone() {
       if (drone) { const old = drone; set(old.out.gain, 0, 0.3); setTimeout(() => { old.srcs.forEach(s => { s.stop(); s.disconnect(); }); old.out.disconnect(); }, 1500); }
       const D = S.drone, d = { srcs: [], lp: filt('lowpass', D.cutCalm, D.q), main: gainNode(0), fifth: gainNode(0), sub: gainNode(0), high: gainNode(0), out: gainNode(0), send: gainNode(D.send) };
-      const f = hz(note(PENTA, D.root, droneDeg));
+      const f = hz(drift.midi());
       // [oscillator, ratio to the current note]: two detuned main waves, octave, fifth, high octave
       d.tune = [[osc(D.wave, f), 1], [osc(D.wave, f), Math.pow(2, D.detune / 1200)], [osc('sine', f), 2], [osc('triangle', f), Math.pow(2, 7 / 12)], [osc('sine', f), 8]];
       d.tune.forEach(([o, k]) => { o.frequency.value = f * k; d.srcs.push(o); });
@@ -960,19 +1024,6 @@
         const b = Math.pow(fm.near, 1.5); set(v.bp.frequency, V.freq); set(v.bp.Q, V.q); set(v.tg.gain, V.tone);
         set(v.ng.gain, 0.01 + b * V.noise * (Math.random() < V.crackle ? 2.2 : 0.4), 0.01); set(v.g.gain, 0.3 + b, 0.1);
       } },
-      flock: { make(v) { v.g = gainNode(1); v.acc = 0; },
-        update(v, fm, t, dt, V) {                                        // chirps and clicks; a lot more when it follows you
-          v.acc += dt * (V.rate + (fm.follow > 0 ? V.rateFollow - V.rate : 0) + fm.near * 4);
-          while (v.acc >= 1 && events < 48) {
-            v.acc -= 1;
-            const now = ac.currentTime, len = rv('flock', 'len') / 1000, f = Math.min(20000, hz(pick(PENTA, V.root, V.spread))), o = osc('sine', f), e = gainNode(0);
-            o.frequency.setValueAtTime(f, now); o.frequency.exponentialRampToValueAtTime(Math.max(20, f * (1 - Math.min(0.97, rv('flock', 'drop')))), now + len * 0.7);
-            e.gain.setValueAtTime(0, now); e.gain.linearRampToValueAtTime(0.07 * vel('flock'), now + 0.004); e.gain.exponentialRampToValueAtTime(0.0001, now + len);
-            o.connect(e); e.connect(v.g); o.start(now); o.stop(now + len + 0.01);
-            events++; o.onended = () => { events--; o.disconnect(); e.disconnect(); };
-          }
-          v.acc = Math.min(v.acc, 2);
-        } },
       myc: { make(v, fm, V) { const n = noiseSrc(); v.lp = filt('lowpass', V.cut, V.q); v.g = gainNode(0); n.connect(v.lp); v.lp.connect(v.g); n.start(); v.srcs.push(n); },
         update(v, fm, t, dt, V) { set(v.lp.frequency, V.cut); set(v.lp.Q, V.q); set(v.g.gain, fm.growing ? V.level : 0, 0.3); } },   // a whisper while it grows
     };
@@ -1065,6 +1116,12 @@
       e.gain.setValueAtTime(0.0001, now); e.gain.exponentialRampToValueAtTime(0.05 * vel('drop'), now + 0.004); e.gain.exponentialRampToValueAtTime(0.0001, now + len);
       o.connect(e); e.connect(out); o.start(now); o.stop(now + len + 0.02); return len + 0.05;
     });
+    const chirp = q => shot('flock', q, (out, now, V) => {             // flocks: chirps and clicks (timed by the world)
+      const len = rv('flock', 'len') / 1000, f = Math.min(20000, hz(pick(PENTA, V.root, V.spread))), o = osc('sine', f), e = gainNode(0);
+      o.frequency.setValueAtTime(f, now); o.frequency.exponentialRampToValueAtTime(Math.max(20, f * (1 - Math.min(0.97, rv('flock', 'drop')))), now + len * 0.7);
+      e.gain.setValueAtTime(0, now); e.gain.linearRampToValueAtTime(0.07 * vel('flock'), now + 0.004); e.gain.exponentialRampToValueAtTime(0.0001, now + len);
+      o.connect(e); e.connect(out); o.start(now); o.stop(now + len + 0.01); return len + 0.05;
+    });
     const bolt = q => shot('bolt', q, (out, now, V) => {               // a crackle that grows with the strike, then a tail
       const c = k => rv('bolt', k), grow = c('grow'), tail = c('tail'), cr = c('crackle');
       const n = noiseSrc(), bp = filt('bandpass', c('from'), c('q')), e = gainNode(0);
@@ -1083,6 +1140,7 @@
       if (type === 'coral') [0, 2, 4, 1, 3, 6].forEach((i, k) => setTimeout(() => pluck(front(), i), k * 380));
       else if (type === 'drop') [0, 1, 2, 3].forEach(k => setTimeout(() => drop(front()), k * 450 + Math.random() * 200));
       else if (type === 'bolt') bolt(madd(cam.p, cam.f, 12));
+      else if (type === 'flock') for (let k = 0; k < 14; k++) setTimeout(() => chirp(front()), k * 140 + Math.random() * 120);
       else if (VOICE[type]) demos.push({ type, ph: Math.random() * 6.28, near: 0, ex: 0, follow: 0, growing: true, c: front(), t0: nowT });
     }
 
@@ -1090,10 +1148,16 @@
       get on() { return enabled; },
       async start() { if (!ac) init(); enabled = true; await ac.resume().catch(() => {}); },
       stop() { enabled = false; if (ac) set(master.gain, 0, 0.2); },
-      update, pluck, drop, bolt, audition, rebuild, solo, mute, coralPass,
-      set onDroneNote(fn) { onDroneNote = fn; fn(noteName(note(PENTA, S.drone.root, droneDeg))); },
+      update, pluck, drop, bolt, chirp, retune, audition, rebuild, solo, mute,
+      set onDroneNote(fn) { onDroneNote = fn; fn(noteName(drift.midi())); },
     };
   })();
+
+  bus.on('coral', d => sound.pluck(d.pos, d.index));
+  bus.on('drop', d => sound.drop(d.pos));
+  bus.on('bolt', d => sound.bolt(d.pos));
+  bus.on('chirp', d => sound.chirp(d.pos));
+  bus.on('fondo', () => sound.retune());
 
   // ── the mixer panel: one strip per voice, every parameter live; settings stay in this browser
   //    and can be copied out as text (to fix them in the version that goes on the site)
@@ -1195,12 +1259,15 @@
   }
   new ResizeObserver(resize).observe(stage); resize();
 
+  if (window.VACIO_EXPOSE) window.vacio = { bus, signals, S, EVENT_KEYS, setForms: o => Object.assign(on, o), flyTo };
+
   let last = performance.now(), t = 0;
   function frame(now) {
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
     t += dt;
     turn(dt);
     render(t, dt);
+    tickEvents(t, dt);
     sound.update(t, dt, env);
     requestAnimationFrame(frame);
   }

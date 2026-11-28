@@ -76,6 +76,7 @@ js = js[:a] + """  // ── input: where the pointer is in the frame is where t
     t += dt;
     turn(dt);
     render(t, dt);
+    tickEvents(t, dt);
     sound.update(t, dt, env);
     requestAnimationFrame(frame);
   }
