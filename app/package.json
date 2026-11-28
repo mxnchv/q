@@ -1,6 +1,6 @@
 {
   "name": "vacio",
-  "productName": "Vacío",
+  "productName": "Vacio",
   "version": "0.1.0",
   "description": "An endless drift through the dark that plays your DAW over MIDI.",
   "author": "mxnchv",
@@ -21,7 +21,7 @@
   },
   "build": {
     "appId": "xyz.mxnchv.vacio",
-    "productName": "Vacío",
+    "productName": "Vacio",
     "files": [
       "main.js",
       "preload.js",

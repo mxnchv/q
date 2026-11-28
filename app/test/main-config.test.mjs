@@ -23,7 +23,8 @@ test('quitting, closing or reloading silences MIDI', () => {
 
 test('package: unsigned arm64 build, pinned versions', () => {
   const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
-  assert.equal(pkg.productName, 'Vacío');
+  assert.equal(pkg.productName, 'Vacio');               // ASCII: the packaged app built as «Vacío.app» crashed on launch
+  assert.equal(pkg.build.productName, 'Vacio');
   assert.equal(pkg.dependencies['@julusian/midi'], '3.8.1');
   assert.equal(pkg.devDependencies.electron, '44.11.3');
   assert.equal(pkg.devDependencies['electron-builder'], '26.18.1');
