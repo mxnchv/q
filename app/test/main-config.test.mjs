@@ -28,6 +28,8 @@ test('package: unsigned arm64 build, pinned versions', () => {
   assert.equal(pkg.devDependencies.electron, '44.11.3');
   assert.equal(pkg.devDependencies['electron-builder'], '26.18.1');
   assert.equal(pkg.build.mac.identity, '-');          // ad-hoc signed: Apple Silicon won't run an unsigned arm64 app
-  assert.equal(pkg.build.npmRebuild, false);           // the MIDI addon is N-API: its prebuilt binary works in Electron
+  assert.equal(pkg.build.npmRebuild, false);
+  assert.equal(pkg.build.mac.hardenedRuntime, false);   // with ad-hoc signing it blocks the app's own libraries: the packaged app crashed on launch
+  assert.match(pkg.scripts.dist, /--publish never/);      // releases are made by the workflow, not by electron-builder           // the MIDI addon is N-API: its prebuilt binary works in Electron
   assert.ok(pkg.build.mac.target.every(t => t.arch.includes('arm64')));
 });

@@ -10,7 +10,7 @@
   "scripts": {
     "start": "electron .",
     "test": "node --test \"test/*.test.mjs\"",
-    "dist": "electron-builder --mac dmg zip --arm64"
+    "dist": "electron-builder --mac dmg zip --arm64 --publish never"
   },
   "dependencies": {
     "@julusian/midi": "3.8.1"
@@ -46,7 +46,8 @@
             "arm64"
           ]
         }
-      ]
+      ],
+      "hardenedRuntime": false
     },
     "npmRebuild": false,
     "directories": {
