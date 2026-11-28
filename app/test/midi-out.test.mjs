@@ -20,9 +20,10 @@ function fakeBackend(ports = ['IAC Driver Bus 1', 'Synth']) {
 const virtualOf = outs => outs.find(o => o.virtual);
 const extraOf = (outs, name) => outs.find(o => o.port === name && !o.closed);
 
-test('opens a virtual port named exactly «Vacío»', () => {
+test('opens a virtual port named «Vacio» (plain ASCII: CoreMIDI shows «Vacío» as «VacÃ­o»)', () => {
   const f = fakeBackend(); createMidiOut({ backend: f.backend });
-  assert.equal(virtualOf(f.outputs).virtual, 'Vacío');
+  assert.equal(virtualOf(f.outputs).virtual, 'Vacio');
+  assert.match(virtualOf(f.outputs).virtual, /^[\x20-\x7e]+$/);
 });
 
 test('sends reach the virtual port, and the second output once selected', () => {
@@ -36,7 +37,7 @@ test('sends reach the virtual port, and the second output once selected', () => 
 });
 
 test('listPorts lists the other outputs, not our own', () => {
-  const f = fakeBackend(['IAC Driver Bus 1', 'Vacío', 'Synth']), m = createMidiOut({ backend: f.backend });
+  const f = fakeBackend(['IAC Driver Bus 1', 'Vacio', 'Synth']), m = createMidiOut({ backend: f.backend });
   assert.deepEqual(m.listPorts(), ['IAC Driver Bus 1', 'Synth']);
 });
 

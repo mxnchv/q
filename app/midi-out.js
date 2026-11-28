@@ -1,7 +1,8 @@
 // MIDI out for Vacío: its own virtual port «Vacío» (CoreMIDI), plus an optional second output
 // (any destination already on the Mac). Tracks held notes per output so switching ports,
 // panic and quitting never leave a note hanging.
-const PORT_NAME = 'Vacío';
+// plain ASCII on purpose: CoreMIDI (through RtMidi) turns «Vacío» into «VacÃ­o»
+const PORT_NAME = 'Vacio';
 
 function createMidiOut({ backend = require('@julusian/midi'), name = PORT_NAME } = {}) {
   const virt = { out: new backend.Output(), held: new Set() };
