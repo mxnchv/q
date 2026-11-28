@@ -52,13 +52,17 @@ jobs:
 
       - name: Smoke test — the packaged app (what you download) runs and sends through «Vacio»
         run: |
+          set +e
           APPBIN="$(ls -d dist/mac-arm64/*.app)/Contents/MacOS/$(ls dist/mac-arm64/*.app/Contents/MacOS | head -1)"
-          VACIO_SMOKE=1 "$APPBIN" > packaged.log 2>&1 &
+          VACIO_SMOKE=1 ELECTRON_ENABLE_LOGGING=1 "$APPBIN" --enable-logging > packaged.log 2>&1 &
           APP=$!
           node test/smoke-receive.mjs; STATUS=$?
-          kill $APP || true
-          cat packaged.log
-          codesign -dv --verbose=2 dist/mac-arm64/*.app 2>&1 | head -20
+          kill $APP 2>/dev/null
+          echo "--- app log"; cat packaged.log
+          echo "--- signature"; codesign -dv --verbose=2 dist/mac-arm64/*.app 2>&1 | head -20
+          echo "--- unpacked native modules"; find dist/mac-arm64 -name "*.node" | head
+          echo "--- crash reports"; ls -t ~/Library/Logs/DiagnosticReports 2>/dev/null | head -3
+          R=$(ls -t ~/Library/Logs/DiagnosticReports/*.ips 2>/dev/null | head -1); [ -n "$R" ] && head -c 6000 "$R"
           exit $STATUS
 
       - uses: actions/upload-artifact@v4
